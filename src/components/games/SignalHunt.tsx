@@ -1,117 +1,86 @@
-import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
 
-const targetPositions = [
-  { left: 15, top: 22 },
-  { left: 38, top: 16 },
-  { left: 67, top: 24 },
-  { left: 84, top: 42 },
-  { left: 58, top: 48 },
-  { left: 28, top: 53 },
-  { left: 13, top: 74 },
-  { left: 45, top: 78 },
-  { left: 76, top: 72 },
+const positions = [
+  { left: 15, top: 22 }, { left: 38, top: 16 }, { left: 67, top: 24 },
+  { left: 84, top: 42 }, { left: 58, top: 48 }, { left: 28, top: 53 },
+  { left: 13, top: 74 }, { left: 45, top: 78 }, { left: 76, top: 72 },
 ];
 
-type GameStatus = 'idle' | 'playing' | 'won' | 'lost';
+type Status = 'idle' | 'playing' | 'won' | 'lost';
+interface Game { status: Status; score: number; timeLeft: number; target: number }
+const moveTarget = (current: number) => (current + 1 + Math.floor(Math.random() * (positions.length - 1))) % positions.length;
 
-const SignalHunt = ({ isActive }: { isActive: boolean }) => {
-  const [status, setStatus] = useState<GameStatus>('idle');
-  const [score, setScore] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(15);
-  const [targetIndex, setTargetIndex] = useState(0);
+export default function SignalHunt({ isActive }: { isActive: boolean }) {
+  const [game, setGame] = useState<Game>({ status: 'idle', score: 0, timeLeft: 15, target: 0 });
+  const targetRef = useRef<HTMLButtonElement>(null);
+  const replayRef = useRef<HTMLButtonElement>(null);
+  const previousStatus = useRef(game.status);
+  const targetFocused = useRef(false);
 
   useEffect(() => {
-    if (!isActive || status !== 'playing') return;
+    if (game.status === 'playing') targetRef.current?.focus({ preventScroll: true });
+    else if (previousStatus.current === 'playing' && targetFocused.current) replayRef.current?.focus({ preventScroll: true });
+    previousStatus.current = game.status;
+  }, [game.status]);
 
+  useEffect(() => {
+    if (!isActive || game.status !== 'playing') return;
     const timer = window.setInterval(() => {
-      setTimeLeft((current) => {
-        if (current <= 1) {
-          setStatus('lost');
-          return 0;
-        }
-        return current - 1;
+      setGame((current) => current.status !== 'playing' ? current : {
+        ...current,
+        timeLeft: Math.max(0, current.timeLeft - 1),
+        status: current.timeLeft <= 1 ? 'lost' : 'playing',
       });
     }, 1000);
-
     return () => window.clearInterval(timer);
-  }, [isActive, status]);
+  }, [isActive, game.status]);
 
-  const moveTarget = () => {
-    setTargetIndex((current) => {
-      const offset = Math.floor(Math.random() * (targetPositions.length - 1)) + 1;
-      return (current + offset) % targetPositions.length;
+  const start = () => setGame((current) => ({ status: 'playing', score: 0, timeLeft: 15, target: moveTarget(current.target) }));
+  const hit = () => {
+    if (!isActive) return;
+    setGame((current) => current.status !== 'playing' ? current : {
+      ...current,
+      score: current.score + 1,
+      status: current.score === 7 ? 'won' : 'playing',
+      target: moveTarget(current.target),
     });
   };
-
-  const startGame = () => {
-    setScore(0);
-    setTimeLeft(15);
-    setStatus('playing');
-    moveTarget();
-  };
-
-  const hitSignal = () => {
-    const nextScore = score + 1;
-    setScore(nextScore);
-
-    if (nextScore === 8) {
-      setStatus('won');
-      return;
-    }
-
-    moveTarget();
-  };
-
-  const currentTarget = targetPositions[targetIndex];
+  const target = positions[game.target];
 
   return (
-    <div className="mx-auto w-full max-w-[460px]">
-      <div className="mb-3 flex items-center justify-between font-mono text-[10px] uppercase text-white/40">
-        <span aria-live="polite">Found {score}/8</span>
-        <span>{timeLeft}s</span>
+    <div className="arcade-game">
+      <div className="arcade-score">
+        <strong>Signal hunt</strong>
+        <span><span aria-live="polite">Found {game.score}/8</span> · {game.timeLeft}s</span>
       </div>
-
-      <div className="signal-field relative mx-auto aspect-[4/3] w-full max-w-[420px] overflow-hidden rounded-md border border-white/10">
-        {status === 'playing' && (
-          <div
-            className="absolute"
-            style={{ left: `${currentTarget.left}%`, top: `${currentTarget.top}%`, transform: 'translate(-50%, -50%)' }}
+      <div className="arcade-signal-field">
+        {game.status === 'playing' ? (
+          <button
+            ref={targetRef}
+            type="button"
+            className="arcade-signal-target"
+            style={{ left: `${target.left}%`, top: `${target.top}%` }}
+            onClick={hit}
+            onFocus={() => { targetFocused.current = true; }}
+            onBlur={() => { targetFocused.current = false; }}
+            aria-label={`Catch signal ${game.score + 1} of 8`}
           >
-            <motion.button
-              key={targetIndex}
-              type="button"
-              onClick={hitSignal}
-              className="signal-target grid h-9 w-9 place-items-center rounded-md border border-[#d6ff7f]/60 bg-[#d6ff7f]/10"
-              initial={{ opacity: 0, scale: 0.5 }}
-              animate={{ opacity: 1, scale: 1 }}
-              whileTap={{ scale: 0.82 }}
-              aria-label={`Signal ${score + 1} of 8`}
-            >
-              <span className="h-2 w-2 rounded-full bg-[#d6ff7f]" />
-            </motion.button>
-          </div>
-        )}
-
-        {status !== 'playing' && (
-          <div className="absolute inset-0 grid place-items-center px-6 text-center">
-            <div>
-              <p className="font-mono text-[10px] uppercase text-[#d6ff7f]/65">
-                {status === 'won' ? 'Signal found' : status === 'lost' ? 'Signal lost' : 'Hidden frequency'}
-              </p>
-              <p className="mt-3 text-lg text-white/75">
-                {status === 'won' ? 'You made it through.' : 'Find eight signals.'}
-              </p>
-              <button type="button" className="portal-button portal-button-ghost mt-6" onClick={startGame}>
-                {status === 'idle' ? 'Begin' : 'Again'}
-              </button>
-            </div>
+            <span aria-hidden="true" />
+          </button>
+        ) : (
+          <div className="arcade-signal-menu">
+            <h3>{game.status === 'won' ? 'Loud and clear.' : game.status === 'lost' ? 'Just missed it.' : 'Find the frequency.'}</h3>
+            <p>{game.status === 'won' ? 'Eight signals. A good connection.' : 'Catch eight signals in fifteen seconds.'}</p>
+            <button ref={replayRef} type="button" className="arcade-button" onClick={start}>
+              {game.status === 'idle' ? 'Begin' : 'Try again'}
+            </button>
           </div>
         )}
       </div>
-      <p className="mt-3 text-center font-mono text-[10px] uppercase text-white/28">Tap each light before time runs out.</p>
+      <p className="arcade-screen-reader" role="status">
+        {game.status === 'won' ? 'All eight signals found. You win!' : game.status === 'lost' ? 'Time is up. Try again.' : ''}
+      </p>
+      <p className="arcade-instructions">Click or tap each dot. Keyboard: Space or Enter to catch it.</p>
     </div>
   );
-};
-
-export default SignalHunt;
+}

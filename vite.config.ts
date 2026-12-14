@@ -10,11 +10,11 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'pwa-180.png'],
       manifest: {
-        name: 'Isaac Gamble · Off Grid',
-        short_name: 'Eyzick',
-        description: 'Useful software, playful interfaces, and intelligent systems.',
-        theme_color: '#080a09',
-        background_color: '#080a09',
+        name: 'Isaac Gamble · Forward Deployed Engineer',
+        short_name: 'Isaac Gamble',
+        description: 'Software engineering, AI applications, and a few side projects.',
+        theme_color: '#f6f4ec',
+        background_color: '#f6f4ec',
         display: 'standalone',
         start_url: '/',
         scope: '/',
@@ -29,21 +29,6 @@ export default defineConfig({
         navigateFallback: '/index.html',
         globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webmanifest}'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'google-font-styles' },
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-font-files',
-              expiration: { maxEntries: 8, maxAgeSeconds: 60 * 60 * 24 * 365 },
-            },
-          },
-        ],
       },
     }),
   ],

@@ -1,336 +1,179 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent, MouseEvent } from 'react';
 
-interface Position {
-  x: number;
-  y: number;
-}
-
-interface GameState {
+type Direction = 'up' | 'right' | 'down' | 'left';
+type Mode = 'menu' | 'playing' | 'paused' | 'over' | 'won';
+interface Position { x: number; y: number }
+interface Game {
+  mode: Mode;
   snake: Position[];
-  food: Position;
-  direction: 'up' | 'down' | 'left' | 'right';
-  gameOver: boolean;
+  food: Position | null;
+  direction: Direction;
+  nextDirection: Direction | null;
   score: number;
-  highScore: number;
+  best: number;
 }
 
-interface SnakeGameProps {
-  isActive: boolean;
+const CELLS = 20;
+const CELL_SIZE = 20;
+const opposite: Record<Direction, Direction> = { up: 'down', down: 'up', left: 'right', right: 'left' };
+const directions: Record<Direction, Position> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+const arrowKeys: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+const samePosition = (a: Position, b: Position) => a.x === b.x && a.y === b.y;
+
+function newGame(best = 0): Game {
+  return {
+    mode: 'playing', snake: [{ x: 7, y: 10 }, { x: 6, y: 10 }, { x: 5, y: 10 }],
+    food: { x: 14, y: 10 }, direction: 'right', nextDirection: null, score: 0, best,
+  };
 }
 
-const SnakeGame: React.FC<SnakeGameProps> = ({ isActive }) => {
+function generateFood(snake: Position[]): Position | null {
+  const empty: Position[] = [];
+  for (let y = 0; y < CELLS; y += 1) {
+    for (let x = 0; x < CELLS; x += 1) {
+      if (!snake.some((segment) => segment.x === x && segment.y === y)) empty.push({ x, y });
+    }
+  }
+  return empty.length ? empty[Math.floor(Math.random() * empty.length)] : null;
+}
+
+function advance(game: Game): Game {
+  if (game.mode !== 'playing') return game;
+  const direction = game.nextDirection ?? game.direction;
+  const step = directions[direction];
+  const head = { x: game.snake[0].x + step.x, y: game.snake[0].y + step.y };
+  const eating = game.food !== null && samePosition(head, game.food);
+  // The tail leaves its cell on this tick unless the snake is growing.
+  const body = eating ? game.snake : game.snake.slice(0, -1);
+  if (head.x < 0 || head.y < 0 || head.x >= CELLS || head.y >= CELLS || body.some((segment) => samePosition(segment, head))) {
+    return { ...game, mode: 'over', best: Math.max(game.best, game.score) };
+  }
+  const snake = [head, ...body];
+  const score = game.score + (eating ? 1 : 0);
+  const food = eating ? generateFood(snake) : game.food;
+  return { ...game, snake, food, direction, nextDirection: null, score, mode: food ? 'playing' : 'won', best: Math.max(game.best, score) };
+}
+
+export default function SnakeGame({ isActive }: { isActive: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [gameState, setGameState] = useState<'menu' | 'playing' | 'gameOver'>('menu');
-  const [isFocused, setIsFocused] = useState(false);
-  const [game, setGame] = useState<GameState>({
-    snake: [{ x: 200, y: 200 }],
-    food: { x: 300, y: 300 },
-    direction: 'right',
-    gameOver: false,
-    score: 0,
-    highScore: 0
-  });
-
-  const canvasWidth = 400;
-  const canvasHeight = 400;
-  const gridSize = 20;
-  const gameSpeed = 150;
-
-  const generateFood = useCallback((): Position => {
-    const maxX = Math.floor(canvasWidth / gridSize) - 1;
-    const maxY = Math.floor(canvasHeight / gridSize) - 1;
-    return {
-      x: Math.floor(Math.random() * maxX) * gridSize,
-      y: Math.floor(Math.random() * maxY) * gridSize
-    };
-  }, []);
-
-  const startGame = useCallback(() => {
-    setGameState('playing');
-    const newFood = generateFood();
-    setGame({
-      snake: [{ x: 200, y: 200 }],
-      food: newFood,
-      direction: 'right',
-      gameOver: false,
-      score: 0,
-      highScore: game.highScore
+  const [game, setGame] = useState<Game>(() => ({ ...newGame(), mode: 'menu' }));
+  const pause = () => setGame((current) => current.mode === 'playing' ? { ...current, mode: 'paused' } : current);
+  const startOrResume = () => {
+    if (!isActive) return;
+    setGame((current) => current.mode === 'paused' ? { ...current, mode: 'playing' } : newGame(current.best));
+  };
+  const turn = (direction: Direction) => {
+    if (!isActive) return;
+    setGame((current) => {
+      if (current.mode !== 'playing' || current.nextDirection || direction === opposite[current.direction] || direction === current.direction) return current;
+      return { ...current, nextDirection: direction };
     });
-  }, [generateFood, game.highScore]);
-
-  // Handle touch controls for mobile
-  const handleTouch = useCallback((e: React.TouchEvent) => {
-    e.preventDefault();
-    if (!isFocused) {
-      containerRef.current?.focus();
-      return;
-    }
-
-    if (gameState === 'menu' || gameState === 'gameOver') {
-      startGame();
-      return;
-    }
-
-    // Simple touch controls: tap sides of screen to turn
-    const touch = e.touches[0];
-    const rect = (e.target as HTMLElement).getBoundingClientRect();
-    const x = touch.clientX - rect.left;
-    const y = touch.clientY - rect.top;
-    const centerX = rect.width / 2;
-    const centerY = rect.height / 2;
-
-    setGame(prev => {
-      let newDirection = prev.direction;
-      
-      // Determine relative position of touch
-      const diffX = x - centerX;
-      const diffY = y - centerY;
-
-      // Determine if horizontal or vertical movement dominates
-      if (Math.abs(diffX) > Math.abs(diffY)) {
-        // Horizontal
-        if (diffX > 0 && prev.direction !== 'left') newDirection = 'right';
-        else if (diffX < 0 && prev.direction !== 'right') newDirection = 'left';
-      } else {
-        // Vertical
-        if (diffY > 0 && prev.direction !== 'up') newDirection = 'down';
-        else if (diffY < 0 && prev.direction !== 'down') newDirection = 'up';
-      }
-
-      return { ...prev, direction: newDirection };
-    });
-  }, [isFocused, gameState, startGame]);
-
-  // Handle click interactions for start/restart
-  const handleClick = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    if (!isFocused) {
-      containerRef.current?.focus();
-      return;
-    }
-
-    if (gameState === 'menu' || gameState === 'gameOver') {
-      startGame();
-    }
-  }, [isFocused, gameState, startGame]);
-
-  const updateGame = useCallback(() => {
-    if (gameState !== 'playing') return;
-
-    setGame(prev => {
-      const newSnake = [...prev.snake];
-      const head = { ...newSnake[0] };
-
-      switch (prev.direction) {
-        case 'up':
-          head.y -= gridSize;
-          break;
-        case 'down':
-          head.y += gridSize;
-          break;
-        case 'left':
-          head.x -= gridSize;
-          break;
-        case 'right':
-          head.x += gridSize;
-          break;
-      }
-
-      if (head.x < 0 || head.x >= canvasWidth || head.y < 0 || head.y >= canvasHeight) {
-        return {
-          ...prev,
-          gameOver: true,
-          highScore: Math.max(prev.score, prev.highScore)
-        };
-      }
-
-      if (newSnake.some(segment => segment.x === head.x && segment.y === head.y)) {
-        return {
-          ...prev,
-          gameOver: true,
-          highScore: Math.max(prev.score, prev.highScore)
-        };
-      }
-
-      newSnake.unshift(head);
-
-      if (head.x === prev.food.x && head.y === prev.food.y) {
-        return {
-          ...prev,
-          snake: newSnake,
-          food: generateFood(),
-          score: prev.score + 1
-        };
-      } else {
-        newSnake.pop();
-        return {
-          ...prev,
-          snake: newSnake
-        };
-      }
-    });
-  }, [gameState, generateFood]);
+  };
 
   useEffect(() => {
-    if (gameState === 'playing' && !game.gameOver) {
-      const interval = setInterval(updateGame, gameSpeed);
-      return () => clearInterval(interval);
-    }
-  }, [gameState, game.gameOver, updateGame]);
+    if (!isActive || game.mode !== 'playing') return;
+    const timer = window.setInterval(() => setGame(advance), 150);
+    return () => window.clearInterval(timer);
+  }, [isActive, game.mode]);
 
-  // Handle focus management
   useEffect(() => {
-    const handleFocus = () => setIsFocused(true);
-    const handleBlur = () => setIsFocused(false);
-    const container = containerRef.current;
-
-    if (container) {
-      container.addEventListener('focus', handleFocus);
-      container.addEventListener('blur', handleBlur);
-    }
-
+    const onVisibilityChange = () => { if (document.hidden) pause(); };
+    window.addEventListener('blur', pause);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
-      if (container) {
-        container.removeEventListener('focus', handleFocus);
-        container.removeEventListener('blur', handleBlur);
-      }
+      window.removeEventListener('blur', pause);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }, []);
 
   useEffect(() => {
-    const handleKeyPress = (e: KeyboardEvent) => {
-      // Only handle keys if this game is active AND focused
-      if (!isActive || !isFocused) return;
-
-      switch (e.key) {
-        case 'ArrowUp':
-          e.preventDefault();
-          if (gameState === 'playing') {
-            setGame(prev => ({ ...prev, direction: prev.direction !== 'down' ? 'up' : prev.direction }));
-          }
-          break;
-        case 'ArrowDown':
-          e.preventDefault();
-          if (gameState === 'playing') {
-            setGame(prev => ({ ...prev, direction: prev.direction !== 'up' ? 'down' : prev.direction }));
-          }
-          break;
-        case 'ArrowLeft':
-          e.preventDefault();
-          if (gameState === 'playing') {
-            setGame(prev => ({ ...prev, direction: prev.direction !== 'right' ? 'left' : prev.direction }));
-          }
-          break;
-        case 'ArrowRight':
-          e.preventDefault();
-          if (gameState === 'playing') {
-            setGame(prev => ({ ...prev, direction: prev.direction !== 'left' ? 'right' : prev.direction }));
-          }
-          break;
-        case ' ':
-          e.preventDefault();
-          if (gameState === 'menu') {
-            startGame();
-          } else if (game.gameOver) {
-            startGame();
-          }
-          break;
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyPress);
-    return () => window.removeEventListener('keydown', handleKeyPress);
-  }, [gameState, game.gameOver, startGame, isActive, isFocused]);
-
-  const draw = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext('2d');
+    const ctx = canvasRef.current?.getContext('2d');
     if (!ctx) return;
-
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-
-    ctx.fillStyle = '#0f0';
+    ctx.fillStyle = '#f6f4ec';
+    ctx.fillRect(0, 0, 400, 400);
+    ctx.fillStyle = '#dedfd2';
+    for (let y = 0; y < CELLS; y += 1) {
+      for (let x = 0; x < CELLS; x += 1) ctx.fillRect(x * CELL_SIZE + 9, y * CELL_SIZE + 9, 1, 1);
+    }
     game.snake.forEach((segment, index) => {
-      if (index === 0) {
-        ctx.fillStyle = '#0a0';
-      } else {
-        ctx.fillStyle = '#0f0';
-      }
-      ctx.fillRect(segment.x, segment.y, gridSize - 2, gridSize - 2);
+      ctx.fillStyle = index === 0 ? '#252a25' : '#3e5947';
+      ctx.fillRect(segment.x * CELL_SIZE + 1, segment.y * CELL_SIZE + 1, CELL_SIZE - 2, CELL_SIZE - 2);
     });
-
-    ctx.fillStyle = '#f00';
-    ctx.fillRect(game.food.x, game.food.y, gridSize - 2, gridSize - 2);
-
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 20px Arial';
-    ctx.textAlign = 'left';
-    ctx.fillText(`Score: ${game.score}`, 20, 30);
-
-    if (gameState === 'menu') {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-      ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-      ctx.fillStyle = '#fff';
-      ctx.font = '32px Arial';
-      ctx.textAlign = 'center';
-      ctx.fillText('Snake Game', canvasWidth / 2, canvasHeight / 2 - 50);
-      ctx.font = '16px Arial';
-      ctx.fillText('Press SPACE to start', canvasWidth / 2, canvasHeight / 2);
-      ctx.fillText(`High Score: ${game.highScore}`, canvasWidth / 2, canvasHeight / 2 + 30);
-      
-      // Focus instruction
-      if (!isFocused) {
-        ctx.font = '14px Arial';
-        ctx.fillStyle = '#ffff00';
-        ctx.fillText('Click/Tap to focus game', canvasWidth / 2, canvasHeight - 20);
-      }
+    if (game.food) {
+      ctx.fillStyle = '#b9472d';
+      ctx.beginPath();
+      ctx.arc(game.food.x * CELL_SIZE + 10, game.food.y * CELL_SIZE + 10, 7, 0, Math.PI * 2);
+      ctx.fill();
     }
+  }, [game]);
 
-    if (game.gameOver) {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-      ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-      ctx.fillStyle = '#fff';
-      ctx.font = '32px Arial';
-      ctx.textAlign = 'center';
-      ctx.fillText('Game Over!', canvasWidth / 2, canvasHeight / 2 - 50);
-      ctx.font = '16px Arial';
-      ctx.fillText(`Score: ${game.score}`, canvasWidth / 2, canvasHeight / 2);
-      ctx.fillText(`High Score: ${game.highScore}`, canvasWidth / 2, canvasHeight / 2 + 30);
-      ctx.fillText('Press SPACE to restart', canvasWidth / 2, canvasHeight / 2 + 60);
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const direction = arrowKeys[event.key];
+    if (direction) {
+      event.preventDefault();
+      turn(direction);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      pause();
     }
-  }, [game, gameState, isFocused]);
+  };
 
-  useEffect(() => {
-    draw();
-  }, [draw]);
+  const handleBoardClick = (event: MouseEvent<HTMLButtonElement>) => {
+    event.currentTarget.focus({ preventScroll: true });
+    if (game.mode !== 'playing') {
+      startOrResume();
+      return;
+    }
+    if (event.detail === 0) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - bounds.left - bounds.width / 2;
+    const y = event.clientY - bounds.top - bounds.height / 2;
+    turn(Math.abs(x) > Math.abs(y) ? x > 0 ? 'right' : 'left' : y > 0 ? 'down' : 'up');
+  };
+
+  const title = game.mode === 'menu' ? 'The old favorite.' : game.mode === 'paused' ? 'Hold that thought.' : game.mode === 'won' ? 'Every square. Nice.' : 'A turn too far.';
 
   return (
-    <div className="mx-auto flex w-full max-w-[460px] flex-col items-center outline-none" ref={containerRef} tabIndex={0}>
-      <h3 className="mb-5 text-xl font-medium text-white">Snake</h3>
-      <div 
-        className={`w-full rounded-md border bg-black/30 p-2 transition-all duration-300 ${isFocused ? 'border-[#d6ff7f]/60 shadow-[0_0_40px_rgba(214,255,127,0.08)]' : 'border-white/10'}`}
+    <div className="arcade-game" onKeyDown={handleKeyDown} onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) pause();
+    }}>
+      <div className="arcade-score">
+        <strong>Snake</strong>
+        <span aria-live="polite">Score {game.score} · Best {game.best}</span>
+      </div>
+      <button
+        type="button"
+        className="arcade-board"
+        onClick={handleBoardClick}
+        aria-label={game.mode === 'playing' ? 'Snake game. Use arrow keys or tap an edge to turn. Escape to pause.' : `${title} Press Enter, Space, or tap to ${game.mode === 'paused' ? 'resume' : 'play'}.`}
+        aria-describedby="snake-instructions"
       >
-        <canvas
-          ref={canvasRef}
-          width={canvasWidth}
-          height={canvasHeight}
-          className="h-auto max-w-full cursor-pointer touch-none rounded-sm opacity-90 shadow-inner"
-          onClick={handleClick}
-          onTouchStart={handleTouch}
-        />
+        <canvas ref={canvasRef} width={400} height={400} aria-hidden="true" />
+        {game.mode !== 'playing' && (
+          <span className="arcade-overlay">
+            <strong>{title}</strong>
+            <span>{game.mode === 'over' || game.mode === 'won' ? `${game.score} bites collected.` : 'Find a snack. Mind the walls.'}</span>
+            <span className="arcade-play-label">{game.mode === 'paused' ? 'Tap or press Space to resume ↗' : 'Tap or press Space to play ↗'}</span>
+          </span>
+        )}
+      </button>
+      <p className="arcade-screen-reader" role="status">
+        {game.mode === 'over' ? `Game over. ${game.score} bites collected.` : game.mode === 'paused' ? 'Game paused.' : game.mode === 'won' ? 'You filled the board. You win!' : ''}
+      </p>
+      <div className="arcade-controls" aria-label="Snake direction controls">
+        {(['left', 'up', 'down', 'right'] as const).map((direction, index) => (
+          <button key={direction} type="button" className="arcade-direction" aria-label={`Turn ${direction}`} disabled={game.mode !== 'playing'} onClick={() => turn(direction)}>
+            {['←', '↑', '↓', '→'][index]}
+          </button>
+        ))}
+        {(game.mode === 'playing' || game.mode === 'paused') && (
+          <button type="button" className="arcade-button" onClick={game.mode === 'playing' ? pause : startOrResume}>
+            {game.mode === 'playing' ? 'Pause' : 'Resume'}
+          </button>
+        )}
       </div>
-      <div className="mt-4 text-center text-white/40">
-        <p className={`mb-2 font-mono text-[10px] uppercase transition-colors ${isFocused ? 'text-[#d6ff7f]' : ''}`}>
-          {isFocused ? 'Game Focused - Use arrows or tap sides' : 'Click/Tap game to play'}
-        </p>
-        <p className="text-xs opacity-70">Eat the red food and keep moving.</p>
-      </div>
+      <p id="snake-instructions" className="arcade-instructions">Arrow keys, buttons, or tap an edge to turn. Escape to pause.</p>
     </div>
   );
-};
-
-export default SnakeGame;
+}

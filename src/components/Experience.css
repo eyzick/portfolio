@@ -1,0 +1,52 @@
+.experience-section {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 74px;
+  padding-block: 72px;
+  border-top: 1px solid var(--line);
+}
+
+.experience-heading .section-heading {
+  max-width: 320px;
+  margin-bottom: 0;
+}
+
+.experience-copy {
+  padding-top: 1px;
+}
+
+.experience-summary {
+  margin: 0;
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.85;
+}
+
+.experience-perspective {
+  margin: 22px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+@media (max-width: 800px) {
+  .experience-section {
+    gap: 40px;
+  }
+}
+
+@media (max-width: 640px) {
+  .experience-section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+    padding-block: 54px;
+  }
+
+  .experience-heading .section-heading {
+    max-width: none;
+  }
+
+  .experience-summary {
+    font-size: 16px;
+  }
+}

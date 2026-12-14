@@ -1,105 +1,65 @@
-import React, { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { Bird, Gamepad2, RadioTower, Zap } from 'lucide-react';
-import FlappyBird from './games/FlappyBird';
-import SnakeGame from './games/SnakeGame';
-import SignalHunt from './games/SignalHunt';
-import { useExperience } from '../context/useExperience';
+import { lazy, Suspense, useState } from 'react';
+import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
+import './Games.css';
 
-type GameId = 'flappy' | 'snake' | 'signal';
+const FlappyBird = lazy(() => import('./games/FlappyBird'));
+const SnakeGame = lazy(() => import('./games/SnakeGame'));
+const SignalHunt = lazy(() => import('./games/SignalHunt'));
 
-const Games: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<GameId>('flappy');
-  const { offGrid } = useExperience();
+const games = [
+  { id: 'flappy', label: 'Flappy Bird', component: FlappyBird },
+  { id: 'snake', label: 'Snake', component: SnakeGame },
+  { id: 'signal', label: 'Signal hunt', component: SignalHunt },
+] as const;
 
-  const tabs = [
-    { id: 'flappy' as const, label: 'Flappy Bird', icon: Bird },
-    { id: 'snake' as const, label: 'Snake', icon: Zap },
-    ...(offGrid ? [{ id: 'signal' as const, label: 'Signal Hunt', icon: RadioTower }] : []),
-  ];
-
-  useEffect(() => {
-    setActiveTab((current) => (offGrid ? 'signal' : current === 'signal' ? 'flappy' : current));
-  }, [offGrid]);
+export default function Games() {
+  const [expanded, setExpanded] = useState(false);
+  const [activeGame, setActiveGame] = useState<(typeof games)[number]['id']>('flappy');
+  const ActiveGame = games.find((game) => game.id === activeGame)!.component;
 
   return (
-    <section id="games" className="overflow-hidden bg-[#080a09]">
-      <div className="pointer-events-none absolute inset-x-0 top-10 text-center text-[11rem] font-semibold leading-none text-white/[0.015] md:text-[17rem]">
-        PLAY
-      </div>
-      <div className="site-container relative">
-        <motion.div
-          className="mb-12 grid gap-6 md:grid-cols-[0.7fr_1.3fr] md:items-end"
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.65 }}
-          viewport={{ once: true, margin: '-80px' }}
-        >
-          <p className="section-label">03 · Playground</p>
+    <section id="games" className="arcade" aria-labelledby="arcade-heading">
+      <div className="site-container">
+        <div className="arcade-intro">
           <div>
-            <h2 className="section-title">Go offline for a minute.</h2>
-            <p className="section-copy mt-4">{offGrid ? 'A hidden frequency is open.' : 'Two small games, built in React.'}</p>
+            <h2 id="arcade-heading">A quick break.</h2>
+            <p>Snake, Flappy Bird, and a game about catching dots.</p>
           </div>
-        </motion.div>
-
-        <motion.div
-          className="game-console mx-auto max-w-4xl overflow-hidden rounded-md"
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.65 }}
-          viewport={{ once: true, margin: '-80px' }}
-        >
-          <div className="flex flex-col gap-4 border-b border-white/[0.09] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3 font-mono text-[10px] uppercase text-white/35">
-              <Gamepad2 className="h-4 w-4 text-[#d6ff7f]" />
-              Offline arcade
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {tabs.map((tab) => {
-                const Icon = tab.icon;
-                const isActive = activeTab === tab.id;
-
-                return (
-                  <motion.button
-                    key={tab.id}
+          <button
+            type="button"
+            className="arcade-toggle"
+            aria-expanded={expanded}
+            aria-controls="arcade-console"
+            onClick={() => setExpanded((current) => !current)}
+          >
+            {expanded ? 'Close games' : 'Play a game'}
+            {expanded ? <ArrowUpRight size={17} aria-hidden="true" /> : <ArrowDownRight size={17} aria-hidden="true" />}
+          </button>
+        </div>
+        <div id="arcade-console" hidden={!expanded} className="arcade-console">
+          {expanded && (
+            <>
+              <div className="arcade-picker" aria-label="Choose a game">
+                {games.map((game, index) => (
+                  <button
+                    key={game.id}
                     type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`flex h-9 items-center gap-2 rounded-md border px-3 font-mono text-[10px] uppercase transition-colors ${
-                      isActive
-                        ? 'border-[#d6ff7f]/50 bg-[#d6ff7f]/10 text-[#d6ff7f]'
-                        : 'border-white/10 text-white/35 hover:border-white/25 hover:text-white/70'
-                    }`}
-                    whileTap={{ scale: 0.97 }}
+                    aria-pressed={activeGame === game.id}
+                    onClick={() => setActiveGame(game.id)}
                   >
-                    <Icon className="h-3.5 w-3.5" />
-                    {tab.label}
-                  </motion.button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="relative flex min-h-[520px] items-center justify-center p-4 md:p-8">
-            <div className="noise pointer-events-none absolute inset-0 opacity-10" />
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeTab}
-                className="relative z-10 w-full"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.25 }}
-              >
-                {activeTab === 'flappy' && <FlappyBird isActive />}
-                {activeTab === 'snake' && <SnakeGame isActive />}
-                {activeTab === 'signal' && <SignalHunt isActive />}
-              </motion.div>
-            </AnimatePresence>
-          </div>
-        </motion.div>
+                    <span aria-hidden="true">0{index + 1}</span> {game.label}
+                  </button>
+                ))}
+              </div>
+              <div className="arcade-stage">
+                <Suspense fallback={<p className="arcade-loading" role="status">Setting up the game…</p>}>
+                  <ActiveGame key={activeGame} isActive />
+                </Suspense>
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </section>
   );
-};
-
-export default Games;
+}

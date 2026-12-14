@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#f6f4ec"/>
+<g stroke="#b9472d" stroke-width="3" stroke-linecap="round"><path d="M80 59v32M64 75h32M69 64l22 22M69 86l22-22"/></g>
+<text x="112" y="84" font-family="Arial, sans-serif" font-size="24" fill="#252a25">isaac gamble.</text>
+<path d="M64 122h1072M64 550h1072" stroke="#d6d7cc"/>
+<text x="64" y="192" font-family="Courier New, monospace" font-size="14" letter-spacing="3" fill="#3e5947">FORWARD DEPLOYED ENGINEER</text>
+<text x="60" y="315" font-family="Georgia, serif" font-size="96" fill="#252a25">Isaac Gamble.</text>
+<text x="60" y="420" font-family="Georgia, serif" font-size="38" fill="#3e5947">Software engineer. AI applications.</text>
+<text x="64" y="495" font-family="Arial, sans-serif" font-size="20" fill="#64695f">Python, TypeScript, and a few side projects.</text>
+<text x="64" y="592" font-family="Courier New, monospace" font-size="16" fill="#64695f">eyzick.com</text>
+<path d="M922 205c-66 72 92 62 106 121s-148 41-129-12 163 8 124 69-102 8-76 71" fill="none" stroke="#3e5947" stroke-width="2.5"/>
+<circle cx="922" cy="205" r="8" fill="#b9472d"/>
+<path d="m932 449 16 7 7-16" stroke="#3e5947" fill="none" stroke-width="2.5"/>
+</svg>
