@@ -37,34 +37,40 @@
 .note-scroll { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 0; border-top: 1px solid #ced3c4; padding-top: 13px; font-size: 11px; color: var(--green); }
 .note-scroll > span { display: inline-block; animation: scroll-nudge 2s ease-in-out 3; }
 .thread-overlay { position: fixed; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 61; visibility: hidden; }
+.thread-overlay[data-moving='true'] { filter: drop-shadow(0 4px 3px #252a2520); }
 .thread-trail, .thread-drawn { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .thread-trail { stroke: #9ba78e; }
 .thread-drawn { stroke: var(--green); stroke-width: 1.8; stroke-dasharray: 1 1; stroke-dashoffset: 1; }
 .thread-dot { fill: var(--accent); stroke: var(--paper); stroke-width: 2; }
-.thread-dock { position: fixed; inset: 0 0 auto; z-index: 60; height: 62px; background: var(--paper); border-bottom: 1px solid var(--line); opacity: 0; pointer-events: none; }
+.thread-dock { position: fixed; inset: 0 0 auto; z-index: 60; height: 96px; background: var(--paper); border-bottom: 1px solid var(--line); opacity: 0; pointer-events: none; }
 .thread-dock[data-docked='true'] { pointer-events: auto; }
-.thread-dock-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.thread-dock-inner { position: relative; width: calc(100% - 80px); max-width: 1440px; margin-inline: auto; height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 28px; }
 .thread-section, .thread-back { font-family: 'Courier New', monospace; font-size: 10px; color: var(--muted); }
 .thread-section { min-width: 108px; }
 .thread-back { display: flex; align-items: center; justify-content: flex-end; gap: 14px; min-height: 38px; min-width: 62px; }
 .thread-back:hover { color: var(--accent); }
 .thread-back > span:last-child { font-size: 16px; transition: transform 180ms ease; }
 .thread-back:hover > span:last-child { transform: translateY(-3px); }
-.thread-progress { flex: 1; }
-.thread-reduced-track { display: none; height: 2px; background: var(--line); }
+.thread-progress { flex: 1; height: 62px; display: flex; align-items: center; }
+.thread-reduced-track { display: none; width: 100%; height: 2px; background: var(--line); }
 .thread-reduced-track > span { display: block; height: 100%; background: var(--accent); transform: scaleX(var(--page-progress, 0)); transform-origin: left; }
 .thread-dock[data-reduced-motion='true'] .thread-reduced-track { display: block; }
 
 @keyframes scroll-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
 
-@media (max-width: 1050px) { .field-note { padding-inline: 19px; } }
+@media (max-width: 1050px) {
+  .field-note { padding-inline: 19px; }
+  .thread-dock-inner { width: calc(100% - 72px); gap: 20px; }
+}
 @media (max-width: 760px) {
   .field-note { width: 310px; max-width: calc(100% - 16px); margin-inline: auto; padding-inline: 22px; }
   .thread-home { height: 247px; }
+  .thread-dock-inner { width: calc(100% - 44px); }
 }
 @media (max-width: 600px) {
-  .thread-dock { height: 63px; }
-  .thread-dock-inner { padding-top: 25px; }
+  .thread-dock { height: 88px; }
+  .thread-dock-inner { padding-top: 48px; }
+  .thread-progress { position: absolute; top: 5px; left: 0; right: 0; height: 46px; }
   .thread-section { min-width: 0; }
   .thread-back { min-height: 34px; }
 }

@@ -23,7 +23,6 @@ const FieldNote = () => {
   const drawnRef = useRef<SVGPathElement>(null);
   const dotRef = useRef<SVGCircleElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
-  const dockInnerRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   const percentRef = useRef<HTMLSpanElement>(null);
   const labelRef = useRef<HTMLSpanElement>(null);
@@ -36,11 +35,10 @@ const FieldNote = () => {
     const drawn = drawnRef.current;
     const dot = dotRef.current;
     const dock = dockRef.current;
-    const dockInner = dockInnerRef.current;
     const progressElement = progressRef.current;
     const percent = percentRef.current;
     const label = labelRef.current;
-    if (!home || !source || !overlay || !trail || !drawn || !dot || !dock || !dockInner || !progressElement || !percent || !label) return;
+    if (!home || !source || !overlay || !trail || !drawn || !dot || !dock || !progressElement || !percent || !label) return;
 
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const originalLength = source.getTotalLength();
@@ -54,21 +52,22 @@ const FieldNote = () => {
     let lastPercent = -1;
     let lastSection = '';
     let lastDocked: boolean | undefined;
-    let geometry = { top: 0, left: 0, width: 0, height: 0, maxScroll: 1, railLeft: 0, railRight: 0 };
+    let geometry = { top: 0, left: 0, width: 0, height: 0, maxScroll: 1, railLeft: 0, railRight: 0, railY: 0, railAmplitude: 0 };
     let sections: { top: number; label: string }[] = [];
 
     const measure = () => {
       const rect = home.getBoundingClientRect();
-      const rail = dockInner.getBoundingClientRect();
-      const small = window.innerWidth <= 600;
+      const rail = progressElement.getBoundingClientRect();
       geometry = {
         top: rect.top + window.scrollY,
         left: rect.left,
         width: rect.width,
         height: rect.height,
         maxScroll: Math.max(1, document.documentElement.scrollHeight - window.innerHeight),
-        railLeft: rail.left + (small ? 24 : 126),
-        railRight: rail.right - (small ? 24 : 78),
+        railLeft: rail.left + 6,
+        railRight: rail.right - 6,
+        railY: rail.top + rail.height / 2,
+        railAmplitude: (rail.height - 10) / 2,
       };
       sections = SECTIONS.flatMap((section) => {
         const element = document.querySelector(section.selector);
@@ -80,21 +79,32 @@ const FieldNote = () => {
       frame = 0;
       const scroll = Math.max(0, window.scrollY);
       const pageProgress = clamp(scroll / geometry.maxScroll);
-      // Start lifting while the sketch is still in view, and finish before
-      // it passes the top edge. Layout stays untouched throughout.
-      const liftStart = Math.max(0, geometry.top - 190);
-      const liftEnd = Math.max(liftStart + 1, geometry.top - 35);
-      const lift = ease(clamp((scroll - liftStart) / (liftEnd - liftStart)));
+      // Pick up the sketch while it is visible. Give it a quarter turn and
+      // stretch before settling into the dock, without changing page layout.
+      const liftStart = Math.max(0, geometry.top - 280);
+      const liftDistance = Math.min(440, Math.max(340, window.innerHeight * 0.5));
+      const lift = clamp((scroll - liftStart) / liftDistance);
       const reducedMotion = motionPreference.matches;
-      const morph = reducedMotion ? 0 : lift;
+      const travel = reducedMotion ? 0 : ease(lift);
+      const turn = reducedMotion ? 0 : ease(clamp(lift / 0.85));
+      const spread = reducedMotion ? 0 : ease(clamp((lift - 0.2) / 0.8));
       const scale = Math.min(geometry.width / 320, geometry.height / 390);
       const offsetX = geometry.left + (geometry.width - 320 * scale) / 2;
-      const offsetY = geometry.top - scroll + (geometry.height - 390 * scale) / 2;
-      const railY = window.innerWidth <= 600 ? 18 : 30;
-      const points = samples.map((point) => ({
-        x: mix(offsetX + point.x * scale, mix(geometry.railLeft, geometry.railRight, (point.y - 64) / 284), morph),
-        y: mix(offsetY + point.y * scale, railY - ((point.x - 156) / 106) * 10, morph),
-      }));
+      const sourceScroll = reducedMotion ? scroll : Math.min(scroll, liftStart);
+      const offsetY = geometry.top - sourceScroll + (geometry.height - 390 * scale) / 2;
+      const centerX = mix(offsetX + 156 * scale, (geometry.railLeft + geometry.railRight) / 2, travel);
+      const centerY = mix(offsetY + 206 * scale, geometry.railY, travel);
+      const angle = -Math.PI / 2 * turn;
+      const scaleX = mix(scale, (geometry.railRight - geometry.railLeft) / 284, spread);
+      const scaleY = mix(scale, geometry.railAmplitude / 106, spread);
+      const points = samples.map((point) => {
+        const x = point.x - 156;
+        const y = point.y - 206;
+        return {
+          x: centerX + (x * Math.cos(angle) - y * Math.sin(angle)) * scaleX,
+          y: centerY + (x * Math.sin(angle) + y * Math.cos(angle)) * scaleY,
+        };
+      });
       const path = points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(2)} ${point.y.toFixed(2)}`).join(' ');
       trail.setAttribute('d', path);
       drawn.setAttribute('d', path);
@@ -113,11 +123,11 @@ const FieldNote = () => {
       const amount = lengths[segment] ? clamp(distance / lengths[segment]) : 0;
       dot.setAttribute('cx', String(mix(before.x, after.x, amount)));
       dot.setAttribute('cy', String(mix(before.y, after.y, amount)));
-      dot.setAttribute('r', String(mix(6, 4.5, morph)));
+      dot.setAttribute('r', String(mix(6, 4.5, travel) + (reducedMotion ? 0 : Math.sin(lift * Math.PI) * 2)));
       overlay.style.visibility = reducedMotion && lift === 1 ? 'hidden' : 'visible';
-      overlay.dataset.moving = lift > 0 && lift < 1 ? 'true' : 'false';
+      overlay.dataset.moving = !reducedMotion && lift > 0 && lift < 1 ? 'true' : 'false';
       home.style.setProperty('--thread-lift', String(lift));
-      const dockOpacity = reducedMotion ? (lift === 1 ? 1 : 0) : ease(clamp((lift - 0.25) / 0.75));
+      const dockOpacity = reducedMotion ? (lift === 1 ? 1 : 0) : ease(clamp((lift - 0.65) / 0.35));
       dock.style.opacity = String(dockOpacity);
       dock.style.setProperty('--page-progress', String(pageProgress));
       dock.dataset.reducedMotion = String(reducedMotion);
@@ -182,7 +192,7 @@ const FieldNote = () => {
       {createPortal(
         <>
           <div ref={dockRef} className="thread-dock" aria-hidden="true" inert>
-            <div ref={dockInnerRef} className="thread-dock-inner site-container">
+            <div className="thread-dock-inner">
               <span ref={labelRef} className="thread-section">Hello</span>
               <div ref={progressRef} className="thread-progress" role="progressbar" aria-label="Page scroll progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}>
                 <div className="thread-reduced-track"><span /></div>

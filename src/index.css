@@ -18,7 +18,7 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 86px; }
+html { scroll-behavior: smooth; scroll-padding-top: 120px; }
 body { margin: 0; font-size: 16px; line-height: 1.6; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { font: inherit; }
