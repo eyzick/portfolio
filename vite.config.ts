@@ -8,7 +8,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'pwa-180.png'],
+      includeAssets: ['star.svg', 'star-32.png', 'favicon.ico', 'pwa-180.png'],
       manifest: {
         name: 'Isaac Gamble · Forward Deployed Engineer',
         short_name: 'Isaac Gamble',

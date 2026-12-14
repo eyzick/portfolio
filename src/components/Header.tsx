@@ -1,7 +1,7 @@
 const Header = () => (
   <header className="site-header site-container">
     <a className="wordmark" href="#top" aria-label="Isaac Gamble, back to top">
-      <span className="asterisk" aria-hidden="true">✳</span>
+      <img className="asterisk" src="/star.svg" width="28" height="28" alt="" />
       <span>isaac gamble<span className="wordmark-period">.</span></span>
     </a>
     <nav aria-label="Main navigation">

@@ -33,7 +33,7 @@ button:disabled { cursor: default; }
 .skip-link:focus { transform: translateY(0); }
 .site-header { height: 106px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
 .wordmark { display: inline-flex; align-items: center; gap: 11px; font-size: 18px; font-weight: 600; letter-spacing: -.6px; }
-.asterisk { color: var(--accent); font-size: 34px; line-height: 1; display: inline-block; transition: transform 400ms ease; }
+.asterisk { width: 28px; height: 28px; flex: none; display: block; transition: transform 400ms ease; }
 .wordmark:hover .asterisk { transform: rotate(90deg); }
 .wordmark-period { color: var(--accent); }
 .site-header nav { display: flex; align-items: center; gap: 33px; font-size: 13px; }
@@ -98,7 +98,7 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(62px, 6.5v
   .site-header nav { gap: 20px; font-size: 12px; }
   .header-contact { gap: 5px; }
   .wordmark { font-size: 16px; gap: 7px; }
-  .asterisk { font-size: 27px; }
+  .asterisk { width: 24px; height: 24px; }
   .hero { grid-template-columns: minmax(0, 1fr); gap: 55px; padding-block: 54px 62px; }
   .hero-copy { min-width: 0; }
   h1 { font-size: clamp(55px, 10.3vw, 78px); letter-spacing: -3px; margin-top: 25px; }
